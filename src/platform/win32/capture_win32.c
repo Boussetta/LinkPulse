@@ -128,7 +128,9 @@ static bool default_route_capture_name(char *out, size_t out_cap)
     destination.si_family = AF_INET;
     (void)InetPtonA(AF_INET, "8.8.8.8", &destination.Ipv4.sin_addr);
     MIB_IPFORWARD_ROW2 route = {0};
-    if (GetBestRoute2(NULL, 0, NULL, &destination, 0, &route, NULL) != NO_ERROR) {
+    /* BestSourceAddress is a required out parameter: passing NULL fails the call. */
+    SOCKADDR_INET best_source = {0};
+    if (GetBestRoute2(NULL, 0, NULL, &destination, 0, &route, &best_source) != NO_ERROR) {
         return false;
     }
     /* Documented pattern: start at 15 KB and retry if the list grows between calls. */
