@@ -42,9 +42,8 @@ static void draw_text(HDC dc, HFONT font, COLORREF color, const char *text, RECT
     SetTextColor(dc, color);
     SetBkMode(dc, TRANSPARENT);
     const int count = MultiByteToWideChar(CP_UTF8, 0, text, -1, NULL, 0);
-    wchar_t *wide = count > 0
-                        ? HeapAlloc(GetProcessHeap(), 0, (size_t)count * sizeof(wchar_t))
-                        : NULL;
+    wchar_t *wide =
+        count > 0 ? HeapAlloc(GetProcessHeap(), 0, (size_t)count * sizeof(wchar_t)) : NULL;
     if (wide != NULL) {
         if (MultiByteToWideChar(CP_UTF8, 0, text, -1, wide, count) == count) {
             DrawTextW(dc, wide, -1, &rect, flags | DT_SINGLELINE | DT_END_ELLIPSIS);
