@@ -40,6 +40,10 @@ keep CLI output working after switching an exe to the GUI subsystem) does not
 see a usable console when the process is launched through WSL interop, which
 would have broken this project's whole dev/test workflow.
 
+To silence device join/leave notifications, uncheck **Show device notifications**
+in the tray context menu. Discovery and update notifications continue normally.
+The setting is saved across restarts.
+
 Local builds expose the full Git description through `linkpulse.exe --version`
 and the artifact report, for example `v0.1.2-54-g365cb31`. Release builds use
 the stable `vMAJOR.MINOR.PATCH` tag instead. The installer script and GitHub
