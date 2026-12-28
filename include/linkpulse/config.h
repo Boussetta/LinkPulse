@@ -14,6 +14,7 @@ typedef struct {
     bool use_bits;
     unsigned interval_ms;
     bool packet_capture; /* opt-in Npcap device capture; off by default */
+    bool device_notifications;
 } lp_config_t;
 
 /* Accepted poll interval range. Faster polling only burns CPU; slower polling

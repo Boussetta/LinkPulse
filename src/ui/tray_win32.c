@@ -54,6 +54,7 @@
 #define IDM_UPDATE 2005
 #define IDM_SUPPORT 2006
 #define IDM_PACKET_CAPTURE 2007
+#define IDM_DEVICE_NOTIFICATIONS 2008
 
 /* Enough points to fill the icon at the largest realistic SM_CXSMICON (64px at
    400% scaling, now that the process is DPI aware); render_icon only ever reads
@@ -101,6 +102,7 @@ typedef struct {
     size_t discovery_event_count;
     /* Join/leave events that did not fit in discovery_events; summarized in one toast. */
     size_t discovery_dropped_count;
+    bool device_notifications;
     lp_neighbor_list_t map_neighbors;
     lp_local_network_list_t map_networks;
     lp_capture_activity_t selected_device_capture;
@@ -474,14 +476,16 @@ static DWORD WINAPI discovery_thread_proc(LPVOID param)
             state->map_networks = networks;
             /* Append rather than overwrite: the UI thread may not have drained the
                previous poll's events yet. Whatever does not fit is summarized. */
-            const size_t queued = state->discovery_event_count;
-            const size_t room = LP_DISCOVERY_MAX_EVENTS - queued;
-            const size_t appended = event_count < room ? event_count : room;
-            if (appended > 0) {
-                memcpy(&state->discovery_events[queued], events, appended * sizeof(events[0]));
+            if (state->device_notifications) {
+                const size_t queued = state->discovery_event_count;
+                const size_t room = LP_DISCOVERY_MAX_EVENTS - queued;
+                const size_t appended = event_count < room ? event_count : room;
+                if (appended > 0) {
+                    memcpy(&state->discovery_events[queued], events, appended * sizeof(events[0]));
+                }
+                state->discovery_event_count = queued + appended;
+                state->discovery_dropped_count += dropped_count + (event_count - appended);
             }
-            state->discovery_event_count = queued + appended;
-            state->discovery_dropped_count += dropped_count + (event_count - appended);
             LeaveCriticalSection(&state->lock);
             /* One disk write per poll, outside the tray lock, instead of one per device. */
             lp_win32_device_store_flush(state->device_store);
@@ -619,6 +623,22 @@ static void show_discovery_notifications(lp_tray_state_t *state)
             LP_WARN("failed to show network discovery notification");
         }
     }
+}
+
+static lp_status_t save_tray_config(lp_tray_state_t *state)
+{
+    lp_config_t config;
+    config.mode = state->sampler.config.mode;
+    memcpy(config.iface_name, state->sampler.config.iface_name, sizeof(config.iface_name));
+    config.iface_name[sizeof(config.iface_name) - 1] = '\0';
+    config.include_virtual = state->sampler.config.include_virtual;
+    config.use_bits = InterlockedCompareExchange(&state->use_bits, 0, 0) != 0;
+    config.interval_ms = state->interval_ms;
+    config.packet_capture = InterlockedCompareExchange(&state->packet_capture, 0, 0) != 0;
+    EnterCriticalSection(&state->lock);
+    config.device_notifications = state->device_notifications;
+    LeaveCriticalSection(&state->lock);
+    return lp_config_save(&config);
 }
 
 /* Toggles the map popup using a consistent locked snapshot of discovery state. */
@@ -987,8 +1007,10 @@ static void show_context_menu(lp_tray_state_t *state)
     const bool autostart = lp_autostart_is_enabled();
     const bool packet_capture = InterlockedCompareExchange(&state->packet_capture, 0, 0) != 0;
     bool update_available;
+    bool device_notifications;
     EnterCriticalSection(&state->lock);
     update_available = state->update_available;
+    device_notifications = state->device_notifications;
     LeaveCriticalSection(&state->lock);
 
     AppendMenuA(menu, MF_STRING | (paused ? MF_CHECKED : 0), IDM_PAUSE,
@@ -998,6 +1020,8 @@ static void show_context_menu(lp_tray_state_t *state)
                 "Start with Windows");
     AppendMenuA(menu, MF_STRING | (packet_capture ? MF_CHECKED : 0), IDM_PACKET_CAPTURE,
                 "Capture device traffic - experimental (Npcap)");
+    AppendMenuA(menu, MF_STRING | (device_notifications ? MF_CHECKED : 0), IDM_DEVICE_NOTIFICATIONS,
+                "Show device notifications");
     if (update_available) {
         AppendMenuA(menu, MF_SEPARATOR, 0, NULL);
         AppendMenuA(menu, MF_STRING, IDM_UPDATE, "Download update");
@@ -1034,6 +1058,20 @@ static void show_context_menu(lp_tray_state_t *state)
     case IDM_AUTOSTART:
         if (lp_autostart_set(!autostart) != LP_OK) {
             LP_WARN("failed to %s start-on-login", autostart ? "disable" : "enable");
+        }
+        break;
+    case IDM_DEVICE_NOTIFICATIONS:
+        EnterCriticalSection(&state->lock);
+        state->device_notifications = !device_notifications;
+        if (!state->device_notifications) {
+            state->discovery_event_count = 0;
+            state->discovery_dropped_count = 0;
+        }
+        LeaveCriticalSection(&state->lock);
+        if (save_tray_config(state) != LP_OK) {
+            LP_WARN("failed to save device notification setting");
+            MessageBoxA(state->hwnd, "Could not save the device notification setting.", "LinkPulse",
+                        MB_OK | MB_ICONWARNING);
         }
         break;
     case IDM_PACKET_CAPTURE:
@@ -1366,17 +1404,7 @@ static LRESULT CALLBACK tray_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
         return 0;
     case WM_DESTROY: {
         bool can_delete_lock = true;
-        lp_config_t config_to_save;
-        config_to_save.mode = state->sampler.config.mode;
-        memcpy(config_to_save.iface_name, state->sampler.config.iface_name,
-               sizeof(config_to_save.iface_name));
-        config_to_save.iface_name[sizeof(config_to_save.iface_name) - 1] = '\0';
-        config_to_save.include_virtual = state->sampler.config.include_virtual;
-        config_to_save.use_bits = InterlockedCompareExchange(&state->use_bits, 0, 0) != 0;
-        config_to_save.interval_ms = state->interval_ms;
-        config_to_save.packet_capture =
-            InterlockedCompareExchange(&state->packet_capture, 0, 0) != 0;
-        if (lp_config_save(&config_to_save) != LP_OK) {
+        if (save_tray_config(state) != LP_OK) {
             LP_WARN("failed to save config file");
         }
 
@@ -1525,7 +1553,7 @@ static LRESULT CALLBACK tray_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
 
 /* Initializes the singleton tray process, starts workers, and runs its message loop. */
 int lp_tray_run(const lp_sampler_config_t *config, bool use_bits, unsigned interval_ms,
-                bool packet_capture)
+                bool packet_capture, bool device_notifications)
 {
     LP_INFO("initializing tray runtime");
     /* Before any window exists: popups and the tray icon then render at the monitor's real DPI
@@ -1546,6 +1574,7 @@ int lp_tray_run(const lp_sampler_config_t *config, bool use_bits, unsigned inter
     g_tray.interval_ms = (interval_ms == 0) ? 1000 : interval_ms;
     g_tray.use_bits = use_bits ? 1 : 0;
     g_tray.packet_capture = packet_capture ? 1 : 0;
+    g_tray.device_notifications = device_notifications;
     g_tray.wm_taskbar_created = RegisterWindowMessageA("TaskbarCreated");
 
     lp_sampler_init(&g_tray.sampler, config);

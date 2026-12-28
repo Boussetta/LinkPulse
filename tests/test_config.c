@@ -13,6 +13,7 @@ static void test_defaults(void)
     LP_CHECK(!config.use_bits);
     LP_CHECK(config.interval_ms == 1000);
     LP_CHECK(!config.packet_capture);
+    LP_CHECK(config.device_notifications);
 }
 
 /* Verifies whitespace, comments, and all supported key overrides. */
@@ -29,7 +30,8 @@ static void test_parse_overrides_fields(void)
                              "include_virtual=1\n"
                              "use_bits=1\n"
                              "interval_ms=500\n"
-                             "packet_capture=1\n");
+                             "packet_capture=1\n"
+                             "device_notifications=0\n");
 
     LP_CHECK(config.mode == LP_IFACE_SELECT_MANUAL);
     LP_CHECK_STR_EQ(config.iface_name, "Wi-Fi");
@@ -37,6 +39,7 @@ static void test_parse_overrides_fields(void)
     LP_CHECK(config.use_bits);
     LP_CHECK(config.interval_ms == 500);
     LP_CHECK(config.packet_capture);
+    LP_CHECK(!config.device_notifications);
 }
 
 /* Verifies malformed input cannot overwrite a valid existing configuration. */
@@ -53,6 +56,7 @@ static void test_parse_ignores_unknown_and_malformed(void)
                              "include_virtual=bogus\n"
                              "use_bits=bogus\n"
                              "packet_capture=yes\n"
+                             "device_notifications=no\n"
                              "interval_ms=not_a_number\n"
                              "interval_ms=0\n");
 
@@ -63,6 +67,7 @@ static void test_parse_ignores_unknown_and_malformed(void)
     LP_CHECK(config.use_bits);
     LP_CHECK(config.interval_ms == 1000);
     LP_CHECK(!config.packet_capture);
+    LP_CHECK(config.device_notifications);
 }
 
 /* Verifies canonical serialization can reconstruct every configuration field. */
@@ -75,6 +80,7 @@ static void test_serialize_round_trips_through_parse(void)
     original.use_bits = true;
     original.interval_ms = 2000;
     original.packet_capture = true;
+    original.device_notifications = false;
     snprintf(original.iface_name, sizeof(original.iface_name), "Ethernet");
 
     char text[512];
@@ -92,6 +98,9 @@ static void test_serialize_round_trips_through_parse(void)
     LP_CHECK(restored.use_bits == original.use_bits);
     LP_CHECK(restored.interval_ms == original.interval_ms);
     LP_CHECK(restored.packet_capture == original.packet_capture);
+    LP_CHECK(restored.device_notifications == original.device_notifications);
+    lp_config_parse(&restored, "device_notifications=1\n");
+    LP_CHECK(restored.device_notifications);
 }
 
 /* Verifies serialization handles unusable output buffers without writing. */
