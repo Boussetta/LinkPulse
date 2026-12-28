@@ -167,7 +167,7 @@ static int capture_device(const char *device_ip)
            LP_CLI_CAPTURE_MS / 1000u);
     fflush(stdout);
 
-    lp_capture_activity_t activity;
+    lp_capture_activity_t activity = {0};
     const lp_status_t status = lp_win32_capture_device_activity(device_ip, LP_CLI_CAPTURE_MS,
                                                                 &g_stop_requested, &activity);
     printf("status:               %s\n", lp_status_str(status));
