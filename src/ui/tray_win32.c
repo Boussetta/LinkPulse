@@ -919,7 +919,8 @@ static void refresh_selected_device_identity(lp_tray_state_t *state, const char 
         return;
     }
     if (state->device_refresh_thread != NULL) {
-        if (strcmp(state->device_refresh_running_ip, ip) == 0) {
+        if (strcmp(state->device_refresh_running_ip, ip) == 0 &&
+            InterlockedCompareExchange(&state->device_refresh_cancel, 0, 0) == 0) {
             state->device_refresh_queued_ip[0] = '\0';
             LP_DEBUG("selected device refresh already running: ip=%s", ip);
             return;
