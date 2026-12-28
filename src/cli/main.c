@@ -1,3 +1,4 @@
+#include "linkpulse/capture.h"
 #include "linkpulse/clock.h"
 #include "linkpulse/config.h"
 #include "linkpulse/format.h"
@@ -18,6 +19,8 @@
 #ifndef LP_GIT_DESCRIPTION
 #define LP_GIT_DESCRIPTION LP_VERSION
 #endif
+
+#define LP_CLI_CAPTURE_MS 10000u
 
 /* Set from the console-control handler, which runs on its own thread; checked
    once per loop iteration in watch_rate(). */
@@ -65,6 +68,8 @@ static void print_usage(void)
            "  --list                 List network interfaces and their current byte counters\n"
            "  --watch                Print live download/upload rates once per second\n"
            "  --tray                 Run as a system tray icon (right-click for options)\n"
+           "  --capture <ip>         Experimental: capture packet headers to/from one device "
+           "for 10 s (Npcap)\n"
            "  --iface <name>         Watch a specific interface instead of the default route\n"
            "  --all                  Watch the sum of all interfaces\n"
            "  --include-virtual      With --all, include virtual/pseudo adapters\n"
@@ -151,12 +156,39 @@ static int watch_rate(const lp_sampler_config_t *config, bool use_bits, unsigned
     return 0;
 }
 
+/* Runs one bounded device capture and prints everything it reports. Invoking it explicitly is the
+   user's opt-in, so it does not consult lp_config_t.packet_capture. Ctrl+C stops it early. */
+static int capture_device(const char *device_ip)
+{
+    if (!SetConsoleCtrlHandler(handle_console_event, TRUE)) {
+        LP_WARN("failed to install console control handler; Ctrl+C may not stop the capture");
+    }
+    printf("Capturing packet headers to/from %s for %u s (Ctrl+C to stop)...\n", device_ip,
+           LP_CLI_CAPTURE_MS / 1000u);
+    fflush(stdout);
+
+    lp_capture_activity_t activity = {0};
+    const lp_status_t status = lp_win32_capture_device_activity(device_ip, LP_CLI_CAPTURE_MS,
+                                                                &g_stop_requested, &activity);
+    printf("status:               %s\n", lp_status_str(status));
+    printf("detail:               %s\n", activity.detail[0] != '\0' ? activity.detail : "(none)");
+    printf("npcap available:      %s\n", activity.available ? "yes" : "no");
+    printf("admin-only:           %s\n", activity.restricted_to_admins ? "yes" : "no");
+    printf("packets:              %u (with this PC: %u)\n", activity.packet_count,
+           activity.local_packets);
+    printf("bytes from device:    %llu\n", (unsigned long long)activity.tx_bytes);
+    printf("bytes to device:      %llu\n", (unsigned long long)activity.rx_bytes);
+    printf("sees only this PC:    %s\n", activity.sees_only_local_host ? "yes" : "no");
+    return status == LP_OK ? 0 : 1;
+}
+
 /* Loads persisted settings, applies CLI overrides, and dispatches one CLI mode. */
 int main(int argc, char **argv)
 {
     bool want_list = false;
     bool want_watch = false;
     bool want_tray = false;
+    const char *capture_ip = NULL;
 
     lp_config_t saved_config;
     if (lp_config_load(&saved_config) != LP_OK) {
@@ -200,6 +232,13 @@ int main(int argc, char **argv)
             want_watch = true;
         } else if (strcmp(argv[i], "--tray") == 0) {
             want_tray = true;
+        } else if (strcmp(argv[i], "--capture") == 0) {
+            if (i + 1 >= argc || argv[i + 1][0] == '-') {
+                fprintf(stderr, "--capture requires a device IP address\n\n");
+                print_usage();
+                return 2;
+            }
+            capture_ip = argv[++i];
         } else if (strcmp(argv[i], "--all") == 0) {
             sampler_config.mode = LP_IFACE_SELECT_ALL;
         } else if (strcmp(argv[i], "--include-virtual") == 0) {
@@ -221,18 +260,13 @@ int main(int argc, char **argv)
                 return 2;
             }
             const char *value = argv[++i];
-            char *end = NULL;
-            const unsigned long parsed = strtoul(value, &end, 10);
-            if (value[0] == '\0' || *end != '\0') {
-                fprintf(stderr, "--interval must be a whole number of milliseconds, got '%s'\n",
-                        value);
+            if (!lp_config_parse_interval(value, &interval_ms)) {
+                fprintf(stderr,
+                        "--interval must be a whole number of milliseconds from %u to %u, "
+                        "got '%s'\n",
+                        LP_CONFIG_INTERVAL_MIN_MS, LP_CONFIG_INTERVAL_MAX_MS, value);
                 return 2;
             }
-            if (parsed == 0) {
-                fprintf(stderr, "--interval must be a positive number of milliseconds\n");
-                return 2;
-            }
-            interval_ms = (unsigned)parsed;
         } else {
             fprintf(stderr, "unknown option: %s\n\n", argv[i]);
             print_usage();
@@ -244,11 +278,15 @@ int main(int argc, char **argv)
 
     if (want_tray) {
         LP_INFO("starting tray mode: selection=%d iface=%s virtual=%s bits=%s interval_ms=%u",
-            sampler_config.mode,
-            sampler_config.iface_name[0] != '\0' ? sampler_config.iface_name : "(default)",
-            sampler_config.include_virtual ? "yes" : "no", use_bits ? "yes" : "no",
-            interval_ms);
-        return lp_tray_run(&sampler_config, use_bits, interval_ms);
+                sampler_config.mode,
+                sampler_config.iface_name[0] != '\0' ? sampler_config.iface_name : "(default)",
+                sampler_config.include_virtual ? "yes" : "no", use_bits ? "yes" : "no",
+                interval_ms);
+        return lp_tray_run(&sampler_config, use_bits, interval_ms, saved_config.packet_capture);
+    }
+
+    if (capture_ip != NULL) {
+        return capture_device(capture_ip);
     }
 
     if (want_watch) {
