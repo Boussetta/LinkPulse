@@ -127,6 +127,7 @@ static HRESULT STDMETHODCALLTYPE callback_activate(LP_NOTIFICATION_ACTIVATION_CA
         /* COM may deliver activations concurrently; only the first one downloads. */
         if (InterlockedCompareExchange(&activation_download_started, 1, 0) != 0) {
             LP_INFO("toast update download already in progress");
+            return S_OK;
         } else {
             activation_download_thread =
                 CreateThread(NULL, 0, activation_download_thread_proc, NULL, 0, NULL);
