@@ -128,9 +128,9 @@ static void install_fakes(lp_sampler_t *sampler)
 static void test_manual_basic_rate(void)
 {
     reset_fakes();
-    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 1000, 500, false, false}}, 1};
+    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 1000, 500, false, false, false}}, 1};
     g_fake_clock_values[0] = 0;
-    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 1001000, 500500, false, false}}, 1};
+    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 1001000, 500500, false, false, false}}, 1};
     g_fake_clock_values[1] = 1000000000ULL; /* 1 second later */
 
     lp_sampler_t sampler;
@@ -152,12 +152,12 @@ static void test_manual_basic_rate(void)
 static void test_counter_reset_yields_zero_then_resumes(void)
 {
     reset_fakes();
-    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 5000, 1000, false, false}}, 1};
+    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 5000, 1000, false, false, false}}, 1};
     g_fake_clock_values[0] = 0;
     /* Adapter replaced/reset: counters drop below the baseline. */
-    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 100, 50, false, false}}, 1};
+    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 100, 50, false, false, false}}, 1};
     g_fake_clock_values[1] = 1000000000ULL;
-    g_fake_snapshots[2] = (fake_snapshot_t){{{"eth0", 2100, 1050, false, false}}, 1};
+    g_fake_snapshots[2] = (fake_snapshot_t){{{"eth0", 2100, 1050, false, false, false}}, 1};
     g_fake_clock_values[2] = 2000000000ULL;
 
     lp_sampler_t sampler;
@@ -182,11 +182,11 @@ static void test_counter_reset_yields_zero_then_resumes(void)
 static void test_one_counter_reset_does_not_suppress_the_other(void)
 {
     reset_fakes();
-    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 5000, 1000, false, false}}, 1};
+    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 5000, 1000, false, false, false}}, 1};
     g_fake_clock_values[0] = 0;
     /* Only RX resets; TX keeps counting up normally -- TX's real growth must
        still be reported even though RX is absorbed as a reset this poll. */
-    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 100, 1500, false, false}}, 1};
+    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 100, 1500, false, false, false}}, 1};
     g_fake_clock_values[1] = 1000000000ULL;
 
     lp_sampler_t sampler;
@@ -207,16 +207,16 @@ static void test_all_mode_excludes_loopback_and_virtual(void)
 {
     reset_fakes();
     g_fake_snapshots[0] = (fake_snapshot_t){{
-                                                {"lo", 10, 10, true, false},
-                                                {"eth0", 100, 50, false, false},
-                                                {"vEthernet", 999, 999, false, true},
+                                                {"lo", 10, 10, true, false, false},
+                                                {"eth0", 100, 50, false, false, false},
+                                                {"vEthernet", 999, 999, false, true, false},
                                             },
                                             3};
     g_fake_clock_values[0] = 0;
     g_fake_snapshots[1] = (fake_snapshot_t){{
-                                                {"lo", 10, 10, true, false},
-                                                {"eth0", 2100, 1050, false, false},
-                                                {"vEthernet", 999, 999, false, true},
+                                                {"lo", 10, 10, true, false, false},
+                                                {"eth0", 2100, 1050, false, false, false},
+                                                {"vEthernet", 999, 999, false, true, false},
                                             },
                                             3};
     g_fake_clock_values[1] = 1000000000ULL;
@@ -238,20 +238,20 @@ static void test_all_mode_new_iface_does_not_mask_existing_traffic(void)
 {
     reset_fakes();
     /* Only eth0 present initially. */
-    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 100, 50, false, false}}, 1};
+    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 100, 50, false, false, false}}, 1};
     g_fake_clock_values[0] = 0;
     /* A second adapter appears mid-run, bringing its own pre-existing counters.
        eth0's real traffic must still be counted; only eth1 (brand new, no
        baseline yet) should contribute 0 this round. */
     g_fake_snapshots[1] = (fake_snapshot_t){{
-                                                {"eth0", 150, 75, false, false},
-                                                {"eth1", 500000, 250000, false, false},
+                                                {"eth0", 150, 75, false, false, false},
+                                                {"eth1", 500000, 250000, false, false, false},
                                             },
                                             2};
     g_fake_clock_values[1] = 1000000000ULL;
     g_fake_snapshots[2] = (fake_snapshot_t){{
-                                                {"eth0", 250, 175, false, false},
-                                                {"eth1", 501000, 250500, false, false},
+                                                {"eth0", 250, 175, false, false, false},
+                                                {"eth1", 501000, 250500, false, false, false},
                                             },
                                             2};
     g_fake_clock_values[2] = 2000000000ULL;
@@ -278,8 +278,8 @@ static void test_all_mode_one_iface_reset_does_not_mask_another(void)
 {
     reset_fakes();
     g_fake_snapshots[0] = (fake_snapshot_t){{
-                                                {"eth0", 5000, 1000, false, false},
-                                                {"eth1", 100, 100, false, false},
+                                                {"eth0", 5000, 1000, false, false, false},
+                                                {"eth1", 100, 100, false, false, false},
                                             },
                                             2};
     g_fake_clock_values[0] = 0;
@@ -287,14 +287,14 @@ static void test_all_mode_one_iface_reset_does_not_mask_another(void)
        A single combined-sum baseline could let eth1's increase mask eth0's
        reset (or vice versa); each must be judged on its own counters. */
     g_fake_snapshots[1] = (fake_snapshot_t){{
-                                                {"eth0", 50, 20, false, false},
-                                                {"eth1", 1100, 600, false, false},
+                                                {"eth0", 50, 20, false, false, false},
+                                                {"eth1", 1100, 600, false, false, false},
                                             },
                                             2};
     g_fake_clock_values[1] = 1000000000ULL;
     g_fake_snapshots[2] = (fake_snapshot_t){{
-                                                {"eth0", 250, 120, false, false},
-                                                {"eth1", 2100, 1100, false, false},
+                                                {"eth0", 250, 120, false, false, false},
+                                                {"eth1", 2100, 1100, false, false, false},
                                             },
                                             2};
     g_fake_clock_values[2] = 2000000000ULL;
@@ -323,15 +323,15 @@ static void test_auto_mode_resets_baseline_on_iface_change(void)
 {
     reset_fakes();
     g_fake_default_iface_values[0] = "wifi";
-    g_fake_snapshots[0] = (fake_snapshot_t){{{"wifi", 1000, 1000, false, false}}, 1};
+    g_fake_snapshots[0] = (fake_snapshot_t){{{"wifi", 1000, 1000, false, false, false}}, 1};
     g_fake_clock_values[0] = 0;
 
     g_fake_default_iface_values[1] = "eth0"; /* default route switched adapters */
-    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 50, 50, false, false}}, 1};
+    g_fake_snapshots[1] = (fake_snapshot_t){{{"eth0", 50, 50, false, false, false}}, 1};
     g_fake_clock_values[1] = 1000000000ULL;
 
     g_fake_default_iface_values[2] = "eth0";
-    g_fake_snapshots[2] = (fake_snapshot_t){{{"eth0", 3050, 1550, false, false}}, 1};
+    g_fake_snapshots[2] = (fake_snapshot_t){{{"eth0", 3050, 1550, false, false, false}}, 1};
     g_fake_clock_values[2] = 2000000000ULL;
 
     lp_sampler_t sampler;
@@ -372,7 +372,7 @@ static void test_auto_mode_propagates_default_route_failure(void)
 static void test_manual_mode_missing_interface_is_not_found(void)
 {
     reset_fakes();
-    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 100, 100, false, false}}, 1};
+    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 100, 100, false, false, false}}, 1};
     g_fake_clock_values[0] = 0;
 
     lp_sampler_t sampler;
@@ -401,7 +401,7 @@ static void test_poll_rejects_missing_sources(void)
 static void test_history_rejects_null_and_zero_cap(void)
 {
     reset_fakes();
-    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 100, 100, false, false}}, 1};
+    g_fake_snapshots[0] = (fake_snapshot_t){{{"eth0", 100, 100, false, false, false}}, 1};
     g_fake_clock_values[0] = 0;
 
     lp_sampler_t sampler;
