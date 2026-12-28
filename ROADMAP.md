@@ -137,6 +137,7 @@ Release workflow moved to Milestone 7, where it actually belongs.
       destinations, and many ports on one destination
 - [ ] Feed device flow observations and byte counters from a supported router/gateway sensor
 - [ ] Optional Npcap/libpcap capture backend with capability detection and no-payload storage
+      — experimental device probe; limited by what the local adapter can observe
 - [ ] Vendor only a license-compatible parser/API; keep capture drivers optional and explicit
 - [ ] Capture-device/monitor-mode guidance and explicit local-host-only fallback state
 - [ ] Reverse DNS + optional GeoIP for remote endpoints

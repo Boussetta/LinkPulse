@@ -134,9 +134,10 @@ The future backend should be optional and should:
 - show explicit states such as `capture unavailable`, `capture sees local host only`, and
 	`encrypted source unknown`.
 
-The current preview is opt-in: it only runs after the user enables "Capture device traffic
-(Npcap)" in the tray menu (persisted as `packet_capture=1`). It loads `wpcap.dll` from the system
-Npcap directory only, opens the adapter in non-promiscuous mode, and captures 96-byte headers.
+The current preview is experimental and opt-in: it only runs after the user enables
+"Capture device traffic - experimental (Npcap)" in the tray menu (persisted as
+`packet_capture=1`). It loads `wpcap.dll` from the system Npcap directory only, opens the adapter
+in non-promiscuous mode, and captures 96-byte headers.
 
 LinkPulse installs per user and runs without elevation, but Npcap can be installed with
 "Restrict Npcap driver's access to Administrators only" (registry value

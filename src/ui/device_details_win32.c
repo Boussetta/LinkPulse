@@ -181,7 +181,7 @@ static void paint_device_details(HWND window, HDC target_dc)
                                  activity_panel.top + 44};
     const char *activity_status_text;
     if (state->capture_state == LP_DEVICE_CAPTURE_OFF) {
-        activity_status_text = "Packet capture is off";
+        activity_status_text = "Experimental packet capture is off";
     } else if (state->capture_state == LP_DEVICE_CAPTURE_RUNNING) {
         activity_status_text = "Capturing...";
     } else if (state->capture.restricted_to_admins) {
@@ -205,8 +205,9 @@ static void paint_device_details(HWND window, HDC target_dc)
     char capture_detail[256];
     if (state->capture_state == LP_DEVICE_CAPTURE_OFF) {
         snprintf(capture_detail, sizeof(capture_detail),
-                 "Turn on \"Capture device traffic\" in the tray menu to sample this device "
-                 "with Npcap. Only packet headers are read; payloads are never stored.");
+                 "Experimental: turn on \"Capture device traffic - experimental\" in the tray "
+                 "menu to probe this device with Npcap. Only packet headers are read; payloads "
+                 "are never stored. Results may be limited to traffic with this PC.");
     } else if (state->capture_state == LP_DEVICE_CAPTURE_RUNNING) {
         snprintf(capture_detail, sizeof(capture_detail),
                  "Sampling the selected device's traffic for a few seconds.");

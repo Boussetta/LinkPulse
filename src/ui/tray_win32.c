@@ -996,7 +996,7 @@ static void show_context_menu(lp_tray_state_t *state)
     AppendMenuA(menu, MF_STRING | (autostart ? MF_CHECKED : 0), IDM_AUTOSTART,
                 "Start with Windows");
     AppendMenuA(menu, MF_STRING | (packet_capture ? MF_CHECKED : 0), IDM_PACKET_CAPTURE,
-                "Capture device traffic (Npcap)");
+                "Capture device traffic - experimental (Npcap)");
     if (update_available) {
         AppendMenuA(menu, MF_SEPARATOR, 0, NULL);
         AppendMenuA(menu, MF_STRING, IDM_UPDATE, "Download update");
